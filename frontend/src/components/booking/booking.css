@@ -1847,14 +1847,23 @@
 }
 
 .bk-drop {
-  display: grid;
-  gap: 8px;
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
   border: 2px dashed var(--blue);
-  border-radius: 16px;
-  padding: 20px;
+  border-radius: 18px;
+  padding: 18px 20px;
   background: var(--blue-soft);
   cursor: pointer;
   overflow-wrap: anywhere;
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease;
+}
+
+.bk-drop:hover {
+  background: #DAE3FA;
+  transform: translateY(-1px);
 }
 
 .bk-drop-alt {
@@ -1862,15 +1871,74 @@
   background: var(--magenta-soft);
 }
 
+.bk-drop-alt:hover {
+  background: #FADAE9;
+}
+
+.bk-drop-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--blue);
+  border: 1.5px solid rgba(31, 58, 158, 0.2);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.bk-drop-alt .bk-drop-icon {
+  color: var(--magenta);
+  border-color: rgba(230, 23, 127, 0.22);
+}
+
+.bk-drop-icon svg {
+  width: 21px;
+  height: 21px;
+  display: block;
+}
+
+.bk-drop-copy {
+  flex: 1 1 180px;
+  display: grid;
+  gap: 2px;
+}
+
+.bk-drop-copy strong {
+  font-size: 0.96rem;
+  color: var(--ink);
+}
+
 .bk-drop span {
-  font-size: 0.88rem;
+  font-size: 0.85rem;
   color: var(--ink-2);
 }
 
-.bk-drop input[type="file"] {
-  background: transparent;
-  border: 0;
-  padding: 4px 0 0;
+.bk-drop-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: var(--blue);
+  color: #fff !important;
+  font: 700 0.86rem var(--body);
+  white-space: nowrap;
+  box-shadow: 0 8px 16px -8px rgba(31, 58, 158, 0.55);
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+
+.bk-drop:hover .bk-drop-btn {
+  background: #162B7A;
+}
+
+.bk-drop-alt .bk-drop-btn {
+  background: var(--magenta);
+  box-shadow: 0 8px 16px -8px rgba(230, 23, 127, 0.55);
+}
+
+.bk-drop-alt:hover .bk-drop-btn {
+  background: #C4106A;
 }
 
 .bk-file-list {

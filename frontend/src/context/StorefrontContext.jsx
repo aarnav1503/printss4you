@@ -1,45 +1,26 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { PHONE_DISPLAY, PHONE_HREF, SERVICES } from '../data/printData';
+import { createInitialDemoStore } from '../data/demoStore';
+import { appRequest } from '../utils/apiClient';
 
-const DEFAULT_SETTINGS = {
-  announcementText: 'All-over-India delivery available',
-  phoneDisplay: PHONE_DISPLAY,
-  phoneHref: PHONE_HREF,
-  whatsappNumber: '919821911674',
-  email: 'printss4you@gmail.com',
-  instagramUrl: 'https://www.instagram.com/printss4you/',
-  youtubeUrl: 'https://www.youtube.com/@printss4you',
-  deliveryNote: 'Delivery available all over India',
-};
-
-const DEFAULT_PRODUCTS = SERVICES.map((s, idx) => ({
-  id: `seed-${idx + 1}`,
-  ...s,
-  startingPrice: '',
-  moq: '',
-  isActive: true,
-  sortOrder: idx + 1,
-}));
+const SEED = createInitialDemoStore();
 
 const StorefrontContext = createContext({
-  settings: DEFAULT_SETTINGS,
-  products: DEFAULT_PRODUCTS,
-  templates: [],
+  settings: SEED.settings,
+  products: SEED.products,
+  templates: SEED.templates,
   loading: false,
   refreshStorefront: async () => {},
 });
 
 export function StorefrontProvider({ children }) {
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
-  const [products, setProducts] = useState(DEFAULT_PRODUCTS);
-  const [templates, setTemplates] = useState([]);
+  const [settings, setSettings] = useState(SEED.settings);
+  const [products, setProducts] = useState(SEED.products);
+  const [templates, setTemplates] = useState(SEED.templates);
   const [loading, setLoading] = useState(true);
 
   const refreshStorefront = useCallback(async () => {
     try {
-      const res = await fetch('/api/storefront');
-      if (!res.ok) return;
-      const data = await res.json();
+      const data = await appRequest('/api/storefront');
       if (data.settings) {
         setSettings((prev) => ({ ...prev, ...data.settings }));
       }
@@ -50,7 +31,7 @@ export function StorefrontProvider({ children }) {
         setTemplates(data.templates);
       }
     } catch {
-      // Keep default static fallback if backend is offline
+      // Keep seeded fallback on unexpected failure
     } finally {
       setLoading(false);
     }

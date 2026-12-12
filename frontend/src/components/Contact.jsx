@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStorefront } from '../context/StorefrontContext';
+import { appRequest } from '../utils/apiClient';
 import { InstagramIcon, YouTubeIcon } from './SocialIcons';
 
 export default function Contact({
@@ -84,10 +85,9 @@ export default function Contact({
 
     setSubmitting(true);
     try {
-      const res = await fetch('/api/enquiries', {
+      const data = await appRequest('/api/enquiries', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        body: {
           name: trimmedName,
           phone: cleanPhone,
           product: selectedProduct,
@@ -95,13 +95,8 @@ export default function Contact({
           message: trimmedMsg,
           templateId: selectedTemplate?.id || '',
           templateName: selectedTemplate?.name || '',
-        }),
+        },
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setSubmitError(data.error || 'Could not submit your enquiry. Please try again.');
-        return;
-      }
 
       setSubmittedEnquiry(data.enquiry);
       setLastEnquiry(summary);
@@ -111,9 +106,10 @@ export default function Contact({
       setMsg('');
       onProductChange('');
       onClearTemplate?.();
-    } catch {
+    } catch (err) {
       setSubmitError(
-        `Unable to reach the server right now. Please call or WhatsApp ${settings.phoneDisplay}.`
+        err?.message ||
+          `Unable to submit your enquiry right now. Please call or WhatsApp ${settings.phoneDisplay}.`
       );
     } finally {
       setSubmitting(false);

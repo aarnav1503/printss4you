@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useStorefront } from '../context/StorefrontContext';
+import { appRequest } from '../utils/apiClient';
 import './booking/booking.css';
 import {
   ACCEPTED_FORMATS,
@@ -441,10 +442,9 @@ export default function BookNow() {
           ? `${firstItem.product} (+${items.length - 1} more)`
           : firstItem?.product || 'Custom Print';
       const detailSummary = buildSummary('BOOKING');
-      const res = await fetch('/api/enquiries', {
+      const data = await appRequest('/api/enquiries', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        body: {
           name: form.name.trim(),
           phone: form.phone.replace(/[\s-]/g, ''),
           product: productLabel,
@@ -452,17 +452,14 @@ export default function BookNow() {
           templateId: firstTplObj?.id || '',
           templateName: firstTplObj?.name || '',
           message: detailSummary.slice(0, 980),
-        }),
+        },
       });
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.enquiry?.enquiryCode) {
-          refId = data.enquiry.enquiryCode;
-          savedToServer = true;
-        }
+      if (data?.enquiry?.enquiryCode) {
+        refId = data.enquiry.enquiryCode;
+        savedToServer = true;
       }
     } catch {
-      // Keep local booking summary fallback if backend is offline
+      // Keep local booking summary fallback if submission fails
     }
 
     setSubmitting(false);
@@ -1057,9 +1054,22 @@ export default function BookNow() {
                       handleAddFiles('design', e.dataTransfer.files);
                     }}
                   >
-                    <strong>Drag &amp; drop files here, or click to browse</strong>
-                    <span>Supports multiple files: {ACCEPTED_LABEL}</span>
+                    <span className="bk-drop-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="17 8 12 3 7 8" />
+                        <line x1="12" y1="3" x2="12" y2="15" />
+                      </svg>
+                    </span>
+                    <div className="bk-drop-copy">
+                      <strong>Drag &amp; drop print files here</strong>
+                      <span>Supports {ACCEPTED_LABEL}</span>
+                    </div>
+                    <span className="bk-drop-btn">Browse files</span>
                     <input
+                      id="bk-design-files"
+                      name="designFiles"
+                      className="sr"
                       type="file"
                       multiple
                       accept={ACCEPTED_FORMATS}
@@ -1086,9 +1096,22 @@ export default function BookNow() {
                       handleAddFiles('ref', e.dataTransfer.files);
                     }}
                   >
-                    <strong>Drop sample photos or layout references</strong>
-                    <span>PNG, JPG, JPEG, PDF</span>
+                    <span className="bk-drop-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="3" y="3" width="18" height="18" rx="3" />
+                        <circle cx="8.5" cy="8.5" r="1.5" />
+                        <polyline points="21 15 16 10 5 21" />
+                      </svg>
+                    </span>
+                    <div className="bk-drop-copy">
+                      <strong>Drop sample photos or layout references</strong>
+                      <span>PNG, JPG, JPEG, WebP, PDF</span>
+                    </div>
+                    <span className="bk-drop-btn">Choose images</span>
                     <input
+                      id="bk-ref-files"
+                      name="refFiles"
+                      className="sr"
                       type="file"
                       multiple
                       accept=".png,.jpg,.jpeg,.webp,.pdf"

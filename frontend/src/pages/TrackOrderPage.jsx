@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import logoImg from '../assets/logo.png';
 import { useStorefront } from '../context/StorefrontContext';
+import { appRequest } from '../utils/apiClient';
 
 const ORDER_STAGES = [
   'Order Placed',
@@ -30,16 +31,13 @@ export default function TrackOrderPage() {
     setError('');
     try {
       const qs = last4.trim() ? `?phoneLast4=${encodeURIComponent(last4.trim())}` : '';
-      const res = await fetch(`/api/orders/track/${encodeURIComponent(trimmed)}${qs}`);
-      const data = await res.json();
-      if (!res.ok) {
-        setOrder(null);
-        setError(data.error || 'Order not found.');
-        return;
-      }
+      const data = await appRequest(`/api/orders/track/${encodeURIComponent(trimmed)}${qs}`);
       setOrder(data.order);
-    } catch {
-      setError('Unable to check order status right now. Please call or WhatsApp us.');
+    } catch (err) {
+      setOrder(null);
+      setError(
+        err?.message || 'Unable to check order status right now. Please call or WhatsApp us.'
+      );
     } finally {
       setLoading(false);
     }
