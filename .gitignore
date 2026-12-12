@@ -4,3 +4,7 @@ dist/
 *.local
 .env
 .env.*
+!backend/.env.example
+backend/data/store.json
+backend/data/*.tmp
+backend/uploads/

@@ -1,18 +1,25 @@
-import { useEffect, useRef, useState } from 'react';
-import { PHONE_DISPLAY, PHONE_HREF, PRODUCT_OPTIONS } from '../data/printData';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useStorefront } from '../context/StorefrontContext';
+import { InstagramIcon, YouTubeIcon } from './SocialIcons';
 
 export default function Contact({
   contactRef,
   nameInputRef,
   selectedProduct,
   onProductChange,
+  selectedTemplate,
+  onClearTemplate,
+  prefillMessage,
 }) {
+  const { settings, products } = useStorefront();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [qty, setQty] = useState('');
   const [msg, setMsg] = useState('');
   const [errors, setErrors] = useState({ name: '', phone: '', product: '', qty: '' });
-  const [resultVisible, setResultVisible] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [submittedEnquiry, setSubmittedEnquiry] = useState(null);
   const [lastEnquiry, setLastEnquiry] = useState('');
   const [copied, setCopied] = useState(false);
 
@@ -21,13 +28,25 @@ export default function Contact({
   const qtyInputRef = useRef(null);
   const copyTimerRef = useRef(null);
 
+  const productOptions = useMemo(() => {
+    const names = products.map((p) => p.pickValue || p.title).filter(Boolean);
+    if (!names.includes('Something else')) names.push('Something else');
+    return names;
+  }, [products]);
+
+  useEffect(() => {
+    if (prefillMessage) {
+      setMsg(prefillMessage);
+    }
+  }, [prefillMessage]);
+
   useEffect(() => {
     return () => {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
   }, []);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const trimmedName = name.trim();
     const cleanPhone = phone.replace(/[\s-]/g, '');
@@ -44,10 +63,11 @@ export default function Contact({
       qty: qtyOk ? '' : 'Use numbers only.',
     };
     setErrors(nextErrors);
+    setSubmitError('');
 
     const ok = trimmedName.length >= 2 && phoneOk && !!selectedProduct && qtyOk;
     if (!ok) {
-      setResultVisible(false);
+      setSubmittedEnquiry(null);
       if (nextErrors.name) nameInputRef.current?.focus();
       else if (nextErrors.phone) phoneInputRef.current?.focus();
       else if (nextErrors.product) prodSelectRef.current?.focus();
@@ -57,12 +77,47 @@ export default function Contact({
 
     const summary =
       `Hi Printss4You, I’m ${trimmedName} (${cleanPhone}). I’d like a quote for: ${selectedProduct}` +
+      (selectedTemplate?.name ? ` [Template: ${selectedTemplate.name}]` : '') +
       (trimmedQty ? ` — qty ${trimmedQty}` : '') +
       '.' +
       (trimmedMsg ? ` Details: ${trimmedMsg}` : '');
 
-    setLastEnquiry(summary);
-    setResultVisible(true);
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/enquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: trimmedName,
+          phone: cleanPhone,
+          product: selectedProduct,
+          qty: trimmedQty,
+          message: trimmedMsg,
+          templateId: selectedTemplate?.id || '',
+          templateName: selectedTemplate?.name || '',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setSubmitError(data.error || 'Could not submit your enquiry. Please try again.');
+        return;
+      }
+
+      setSubmittedEnquiry(data.enquiry);
+      setLastEnquiry(summary);
+      setName('');
+      setPhone('');
+      setQty('');
+      setMsg('');
+      onProductChange('');
+      onClearTemplate?.();
+    } catch {
+      setSubmitError(
+        `Unable to reach the server right now. Please call or WhatsApp ${settings.phoneDisplay}.`
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleCopy = () => {
@@ -93,6 +148,12 @@ export default function Contact({
     }
   };
 
+  const whatsappUrl = lastEnquiry
+    ? `https://wa.me/${settings.whatsappNumber || '919821911674'}?text=${encodeURIComponent(
+        `${lastEnquiry}${submittedEnquiry?.enquiryCode ? ` (Ref: ${submittedEnquiry.enquiryCode})` : ''}`
+      )}`
+    : '#';
+
   return (
     <section className="contact" id="contact" ref={contactRef}>
       <div className="wrap contact-grid">
@@ -112,24 +173,26 @@ export default function Contact({
             >
               CALL US
             </span>
-            <a className="ph" href={PHONE_HREF}>
-              {PHONE_DISPLAY}
+            <a className="ph" href={settings.phoneHref}>
+              {settings.phoneDisplay}
             </a>
             <p>Quality · Trust · Fast delivery</p>
             <div className="socials">
               <a
-                href="https://www.instagram.com/printss4you/"
+                href={settings.instagramUrl}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                📸 @printss4you
+                <InstagramIcon size={20} />
+                <span>@printss4you</span>
               </a>
               <a
-                href="https://www.youtube.com/@printss4you"
+                href={settings.youtubeUrl}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                ▶️ @printss4you
+                <YouTubeIcon size={22} />
+                <span>@printss4you</span>
               </a>
             </div>
           </div>
@@ -138,7 +201,7 @@ export default function Contact({
               <b>✓</b>Design, printing and delivery handled for you
             </li>
             <li>
-              <b>✓</b>Delivery available all over India
+              <b>✓</b>{settings.deliveryNote || 'Delivery available all over India'}
             </li>
             <li>
               <b>✓</b>Stickers to banners — one shop
@@ -148,13 +211,23 @@ export default function Contact({
 
         <form className="quote rv" id="quote" noValidate style={{ '--d': '.1s' }} onSubmit={handleSubmit}>
           <h3>Request a free quote</h3>
-          <div className="demo-note">
-            ℹ️{' '}
-            <span>
-              Website preview: this form checks your details but doesn’t send them yet. To place an
-              order, please call us.
-            </span>
-          </div>
+          <p className="quote-sub">
+            Share your print details and we’ll get back to you quickly with pricing and proof options.
+          </p>
+          {selectedTemplate?.name && (
+            <div className="selected-tpl-pill">
+              <span>
+                Selected template: <strong>{selectedTemplate.name}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={onClearTemplate}
+                aria-label="Remove selected template"
+              >
+                ✕
+              </button>
+            </div>
+          )}
           <div className="fgrid">
             <div className={`field${errors.name ? ' bad' : ''}`}>
               <label htmlFor="f-name">Your name</label>
@@ -194,7 +267,7 @@ export default function Contact({
                 onChange={(e) => onProductChange(e.target.value)}
               >
                 <option value="">Choose a product</option>
-                {PRODUCT_OPTIONS.map((opt) => (
+                {productOptions.map((opt) => (
                   <option key={opt} value={opt}>
                     {opt}
                   </option>
@@ -226,25 +299,46 @@ export default function Contact({
               />
             </div>
           </div>
-          <div style={{ marginTop: '22px', display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
-            <button className="btn btn-primary" type="submit">
-              Check my enquiry →
+
+          {submitError && (
+            <div className="form-alert" role="alert">
+              {submitError}
+            </div>
+          )}
+
+          <div className="quote-actions">
+            <button className="btn btn-primary" type="submit" disabled={submitting}>
+              {submitting ? 'Sending enquiry…' : 'Send enquiry →'}
             </button>
-            <a className="btn btn-ghost" href={PHONE_HREF}>
+            <a className="btn btn-ghost" href={settings.phoneHref}>
               Or call now
             </a>
           </div>
-          <div className={`result${resultVisible ? ' show' : ''}`} id="result" role="status" aria-live="polite">
-            <b>Looks good!</b>{' '}
+          <div
+            className={`result${submittedEnquiry ? ' show' : ''}`}
+            id="result"
+            role="status"
+            aria-live="polite"
+          >
+            <b>Enquiry received! ({submittedEnquiry?.enquiryCode})</b>{' '}
             <span id="rtext">
-              {resultVisible
-                ? `Your details are valid, but nothing has been sent yet. Please call ${PHONE_DISPLAY} and share this enquiry to place your order.`
+              {submittedEnquiry
+                ? `Thank you, ${submittedEnquiry.name}. Our team has received your request for ${submittedEnquiry.product} and will reach out on ${submittedEnquiry.phone}.`
                 : ''}
             </span>
-            <br />
-            <button className="btn btn-ghost btn-sm" type="button" id="copy" onClick={handleCopy}>
-              {copied ? 'Copied ✓' : 'Copy enquiry text'}
-            </button>
+            <div className="result-actions">
+              <a
+                className="btn btn-primary btn-sm"
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Send on WhatsApp ↗
+              </a>
+              <button className="btn btn-ghost btn-sm" type="button" id="copy" onClick={handleCopy}>
+                {copied ? 'Copied ✓' : 'Copy enquiry text'}
+              </button>
+            </div>
           </div>
         </form>
       </div>

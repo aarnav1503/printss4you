@@ -267,6 +267,60 @@ export function getProductTemplates(product) {
   return TEMPLATES[product] || TEMPLATES['Something else'];
 }
 
+function normalizeProductKey(value = '') {
+  return String(value).trim().toLowerCase();
+}
+
+/**
+ * Merge Admin-managed templates (including uploaded artwork images) with built-in templates
+ * for a given product name, prioritizing Admin templates first.
+ */
+export function getMergedTemplatesForProduct(
+  productName,
+  adminProducts = [],
+  adminTemplates = []
+) {
+  const builtIn = getProductTemplates(productName);
+  const targetKey = normalizeProductKey(productName);
+  if (!targetKey || !Array.isArray(adminTemplates) || adminTemplates.length === 0) {
+    return builtIn;
+  }
+
+  const matchingProdIds = new Set(
+    (adminProducts || [])
+      .filter(
+        (p) =>
+          normalizeProductKey(p.title) === targetKey ||
+          normalizeProductKey(p.pickValue) === targetKey
+      )
+      .map((p) => p.id)
+  );
+
+  const mappedAdmin = adminTemplates
+    .filter((t) => t.isActive !== false && matchingProdIds.has(t.productId))
+    .map((t) => ({
+      id: t.id,
+      name: t.name,
+      badge: t.badge || '',
+      swatch: [t.bgColor || '#FFFFFF', t.accentColor || '#E6177F'],
+      defaultTitle: t.sampleTitle || t.name,
+      defaultSub: t.sampleSubtitle || '',
+      sampleFooter: t.sampleFooter || '',
+      bgColor: t.bgColor || '#FFFFFF',
+      accentColor: t.accentColor || '#E6177F',
+      textColor: t.textColor || '#16163A',
+      layout: t.layout || 'corner-accent',
+      imageUrl: t.imageUrl || '',
+      isAdminTemplate: true,
+    }));
+
+  if (mappedAdmin.length === 0) return builtIn;
+
+  const adminNames = new Set(mappedAdmin.map((t) => normalizeProductKey(t.name)));
+  const remainingBuiltIn = builtIn.filter((b) => !adminNames.has(normalizeProductKey(b.name)));
+  return [...mappedAdmin, ...remainingBuiltIn];
+}
+
 export function createItemConfig(product) {
   const p = PRODUCTS[product];
   const firstTpl = getProductTemplates(product)[0];

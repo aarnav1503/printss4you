@@ -1,7 +1,11 @@
+import { Link } from 'react-router-dom';
 import logoImg from '../assets/logo.png';
-import { PHONE_DISPLAY, PHONE_HREF } from '../data/printData';
+import { useStorefront } from '../context/StorefrontContext';
+import { InstagramIcon, MailIcon, PhoneIcon, YouTubeIcon } from './SocialIcons';
 
 export default function Footer() {
+  const { settings } = useStorefront();
+
   return (
     <>
       <footer>
@@ -16,43 +20,60 @@ export default function Footer() {
             </div>
             <div>
               <h4>Explore</h4>
-              <a href="#services">Services</a>
-              <a href="#why">Why us</a>
-              <a href="#process">How it works</a>
-              <a href="#work">Our work</a>
+              <a href="/#services">Services</a>
+              <a href="/#templates">Templates</a>
+              <a href="/#why">Why us</a>
+              <a href="/#process">How it works</a>
+              <a href="/#work">Our work</a>
+              <Link to="/book">Book now</Link>
+              <Link to="/track">Track order</Link>
+              <Link to="/admin">Admin portal</Link>
             </div>
             <div>
               <h4>Reach us</h4>
-              <a href={PHONE_HREF}>📞 {PHONE_DISPLAY}</a>
+              <a className="foot-social-link" href={settings.phoneHref}>
+                <PhoneIcon size={17} />
+                <span>{settings.phoneDisplay}</span>
+              </a>
+              {settings.email && (
+                <a className="foot-social-link" href={`mailto:${settings.email}`}>
+                  <MailIcon size={17} />
+                  <span>{settings.email}</span>
+                </a>
+              )}
               <a
-                href="https://www.instagram.com/printss4you/"
+                className="foot-social-link"
+                href={settings.instagramUrl}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                📸 Instagram
+                <InstagramIcon size={17} />
+                <span>Instagram</span>
               </a>
               <a
-                href="https://www.youtube.com/@printss4you"
+                className="foot-social-link"
+                href={settings.youtubeUrl}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                ▶️ YouTube
+                <YouTubeIcon size={19} />
+                <span>YouTube</span>
               </a>
             </div>
           </div>
           <div className="copy">
             <span>© Printss4You · Print your ideas</span>
-            <span>Website preview — product details to be confirmed with the business.</span>
+            <span>{settings.deliveryNote || 'All-over-India delivery available'}</span>
           </div>
         </div>
       </footer>
 
       <div className="callbar">
-        <a className="c" href={PHONE_HREF}>
+        <a className="c" href={settings.phoneHref}>
           📞 Call now
         </a>
-        <a href="#book">Book now</a>
-        <a href="#contact">Get a quote</a>
+        <Link to="/book">Book now</Link>
+        <a href="/#contact">Get a quote</a>
       </div>
     </>
   );

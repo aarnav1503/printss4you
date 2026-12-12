@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import logoImg from '../assets/logo.png';
-import { PHONE_DISPLAY, PHONE_HREF } from '../data/printData';
+import { useStorefront } from '../context/StorefrontContext';
 
 const NAV_LINKS = [
   { href: '#services', label: 'Services' },
+  { href: '#templates', label: 'Templates' },
   { href: '#why', label: 'Why us' },
   { href: '#process', label: 'How it works' },
   { href: '#work', label: 'Our work' },
@@ -11,7 +13,11 @@ const NAV_LINKS = [
 ];
 
 export default function Navbar({ stuck }) {
+  const { settings } = useStorefront();
   const [menuOpen, setMenuOpen] = useState(false);
+  const headerRef = useRef(null);
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const handleToggle = () => {
     setMenuOpen((prev) => !prev);
@@ -21,32 +27,86 @@ export default function Navbar({ stuck }) {
     setMenuOpen(false);
   };
 
+  const handleSectionClick = (e, hash) => {
+    handleClose();
+    if (location.pathname !== '/') {
+      e.preventDefault();
+      navigate(`/${hash}`);
+    }
+  };
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    const handlePointerDown = (e) => {
+      if (headerRef.current && !headerRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('keydown', handleKey);
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => {
+      document.removeEventListener('keydown', handleKey);
+      document.removeEventListener('pointerdown', handlePointerDown);
+    };
+  }, [menuOpen]);
+
   return (
     <>
       <div className="announce">
-        🚚 <b>All-over-India delivery available</b>{' '}
+        🚚 <b>{settings.announcementText}</b>{' '}
         <span className="hs">
-          &nbsp;·&nbsp; Call <a href={PHONE_HREF}>{PHONE_DISPLAY}</a>
+          &nbsp;·&nbsp; Call <a href={settings.phoneHref}>{settings.phoneDisplay}</a>
         </span>
       </div>
 
-      <header className={`nav${stuck ? ' stuck' : ''}`} id="nav">
+      <header ref={headerRef} className={`nav${stuck ? ' stuck' : ''}`} id="nav">
         <div className="wrap nav-in">
-          <a className="brand" href="#top" aria-label="Printss4You home">
+          <Link className="brand" to="/" aria-label="Printss4You home" onClick={handleClose}>
             <img src={logoImg} alt="Printss4You logo" />
-          </a>
+          </Link>
           <nav className={`links${menuOpen ? ' open' : ''}`} id="links" aria-label="Main">
             {NAV_LINKS.map((link) => (
-              <a key={link.href} href={link.href} onClick={handleClose}>
+              <a
+                key={link.href}
+                href={`/${link.href}`}
+                onClick={(e) => handleSectionClick(e, link.href)}
+              >
                 {link.label}
               </a>
             ))}
+            <Link className="mobile-extra-link" to="/book" onClick={handleClose}>
+              Book now
+            </Link>
+            <Link className="mobile-extra-link" to="/track" onClick={handleClose}>
+              Track order
+            </Link>
+            <div className="mobile-drawer-actions">
+              <Link className="btn btn-book btn-sm" to="/book" onClick={handleClose}>
+                Book now
+              </Link>
+              <a
+                className="btn btn-primary btn-sm"
+                href="/#contact"
+                onClick={(e) => handleSectionClick(e, '#contact')}
+              >
+                Get a quote →
+              </a>
+            </div>
           </nav>
           <div className="nav-actions">
-            <a className="btn btn-book btn-sm" href="#book" onClick={handleClose}>
+            <Link className="btn btn-book btn-sm" to="/book" onClick={handleClose}>
               Book now
-            </a>
-            <a className="btn btn-primary btn-sm" href="#contact" onClick={handleClose}>
+            </Link>
+            <a
+              className="btn btn-primary btn-sm"
+              href="/#contact"
+              onClick={(e) => handleSectionClick(e, '#contact')}
+            >
               Get a quote →
             </a>
           </div>
@@ -54,8 +114,9 @@ export default function Navbar({ stuck }) {
             className="burger"
             id="burger"
             type="button"
-            aria-label="Open menu"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={menuOpen}
+            aria-controls="links"
             onClick={handleToggle}
           >
             {menuOpen ? '✕' : '☰'}

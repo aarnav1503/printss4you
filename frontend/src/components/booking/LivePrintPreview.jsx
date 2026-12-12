@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import logoImg from '../../assets/logo.png';
-import { getProductTemplates } from '../../data/bookingData';
+import { useStorefront } from '../../context/StorefrontContext';
+import { getMergedTemplatesForProduct } from '../../data/bookingData';
+import TemplatePreview from '../TemplatePreview';
 
 export default function LivePrintPreview({ item, meta }) {
+  const { products: adminProducts, templates: adminTemplates } = useStorefront();
   const [showBack, setShowBack] = useState(false);
 
-  const templates = getProductTemplates(item.product);
+  const templates = getMergedTemplatesForProduct(item.product, adminProducts, adminTemplates);
   const isOwnUpload = item.templateId === 'custom-own';
   const activeTpl = templates.find((t) => t.id === item.templateId) || templates[0];
 
@@ -168,6 +171,36 @@ export default function LivePrintPreview({ item, meta }) {
                 <span>Your uploaded file will appear in this {sizeLabel} layout</span>
                 {hasQr && <span className="pv-qr" aria-label="QR placeholder" />}
               </div>
+            ) : !showBack && activeTpl.isAdminTemplate ? (
+              activeTpl.imageUrl ? (
+                <div className="pv-art pv-admin-art">
+                  <img
+                    src={activeTpl.imageUrl}
+                    alt={activeTpl.name}
+                    className="pv-uploaded-art"
+                  />
+                  {hasEyelets && (
+                    <>
+                      <span className="pv-eyelet tl" aria-hidden="true" />
+                      <span className="pv-eyelet tr" aria-hidden="true" />
+                      <span className="pv-eyelet bl" aria-hidden="true" />
+                      <span className="pv-eyelet br" aria-hidden="true" />
+                    </>
+                  )}
+                </div>
+              ) : (
+                <div className="pv-art pv-admin-tpl-fill">
+                  <TemplatePreview
+                    template={activeTpl}
+                    product={{ title: item.product }}
+                    customText={{
+                      title: titleText,
+                      subtitle: subText,
+                      footer: activeTpl.sampleFooter || '',
+                    }}
+                  />
+                </div>
+              )
             ) : !showBack ? (
               <FrontArtwork
                 product={item.product}

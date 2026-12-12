@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PHONE_DISPLAY, PHONE_HREF } from '../data/printData';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useStorefront } from '../context/StorefrontContext';
+import './booking/booking.css';
 import {
   ACCEPTED_FORMATS,
   ACCEPTED_LABEL,
@@ -16,7 +18,7 @@ import {
   TIME_SLOTS,
   createItemConfig,
   estimateItem,
-  getProductTemplates,
+  getMergedTemplatesForProduct,
   money,
 } from '../data/bookingData';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
@@ -61,6 +63,11 @@ const wrapFiles = (fileList, idRef) =>
   }));
 
 export default function BookNow() {
+  const { settings, products: adminProducts, templates: adminTemplates } = useStorefront();
+  const [searchParams] = useSearchParams();
+  const PHONE_DISPLAY = settings.phoneDisplay;
+  const PHONE_HREF = settings.phoneHref;
+  const whatsappNumber = settings.whatsappNumber || '919821911674';
   const reduced = usePrefersReducedMotion();
   const nextId = useRef(1);
   const stepHeadRef = useRef(null);
@@ -107,6 +114,27 @@ export default function BookNow() {
   const [submitted, setSubmitted] = useState(null);
   const [copied, setCopied] = useState(false);
   const [savedNotice, setSavedNotice] = useState(Boolean(initialDraft));
+
+  // Allow deep-linking to a specific product & Admin template via /book?product=...&template=...
+  useEffect(() => {
+    const qpProd = searchParams.get('product');
+    const qpTpl = searchParams.get('template');
+    if (qpProd && PRODUCTS[qpProd]) {
+      setItems((prev) => {
+        const exists = prev.some((i) => i.product === qpProd);
+        if (exists) {
+          return prev.map((i) =>
+            i.product === qpProd && qpTpl ? { ...i, templateId: qpTpl } : i
+          );
+        }
+        const cfg = createItemConfig(qpProd);
+        if (qpTpl) cfg.templateId = qpTpl;
+        return [...prev, cfg];
+      });
+      setActiveProduct(qpProd);
+      if (qpTpl) setStep(1);
+    }
+  }, [searchParams]);
 
   // Auto-save form progress to localStorage
   useEffect(() => {
@@ -191,7 +219,13 @@ export default function BookNow() {
 
   const currentItem = items.find((i) => i.product === activeProduct) || items[0] || null;
   const currentMeta = currentItem ? PRODUCTS[currentItem.product] : null;
-  const currentTemplates = currentItem ? getProductTemplates(currentItem.product) : [];
+  const currentTemplates = useMemo(
+    () =>
+      currentItem
+        ? getMergedTemplatesForProduct(currentItem.product, adminProducts, adminTemplates)
+        : [],
+    [currentItem, adminProducts, adminTemplates]
+  );
   const currentTpl =
     currentTemplates.find((t) => t.id === currentItem?.templateId) || currentTemplates[0] || null;
   const currentIdx = currentItem ? items.findIndex((i) => i.product === currentItem.product) : -1;
@@ -341,7 +375,7 @@ export default function BookNow() {
     goToStep(Math.min(STEPS.length - 1, step + 1));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validateStep(3)) {
       goToStep(3);
@@ -350,12 +384,21 @@ export default function BookNow() {
     if (!validateStep(4)) return;
 
     setSubmitting(true);
-    setStatus('Preparing your booking request...');
+    setStatus('Submitting your booking request...');
 
-    setTimeout(() => {
-      const refId = `P4U-${Math.floor(1000 + Math.random() * 9000)}`;
-      const waDisplay = form.sameAsMobile ? form.phone.trim() : form.whatsapp.trim();
-      const summaryLines = [
+    const waDisplay = form.sameAsMobile ? form.phone.trim() : form.whatsapp.trim();
+    const firstItem = items[0];
+    const firstTpls = firstItem
+      ? getMergedTemplatesForProduct(firstItem.product, adminProducts, adminTemplates)
+      : [];
+    const firstTplObj =
+      firstItem?.templateId === 'custom-own'
+        ? { id: 'custom-own', name: 'Own artwork' }
+        : firstTpls.find((t) => t.id === firstItem?.templateId) || firstTpls[0];
+    const totalQty = items.reduce((sum, it) => sum + (Number(it.qty) || 0), 0);
+
+    const buildSummary = (refId) =>
+      [
         `Printss4You Booking Request: ${refId}`,
         `Customer: ${form.name.trim()} (${form.customerType})`,
         `Mobile: ${form.phone.trim()} | WhatsApp: ${waDisplay}`,
@@ -366,7 +409,7 @@ export default function BookNow() {
         'Products:',
         ...items.map((it) => {
           const p = PRODUCTS[it.product];
-          const tpls = getProductTemplates(it.product);
+          const tpls = getMergedTemplatesForProduct(it.product, adminProducts, adminTemplates);
           const tplName =
             it.templateId === 'custom-own'
               ? 'Own artwork'
@@ -385,18 +428,52 @@ export default function BookNow() {
           : 'Pickup from Printss4You press',
         form.deliveryNotes.trim() ? `Notes: ${form.deliveryNotes.trim()}` : null,
         `Estimate: ${quoteRequired ? 'Quotation required on review' : money(estimatedTotal)}`,
-      ].filter((line) => line !== null);
+      ]
+        .filter((line) => line !== null)
+        .join('\n');
 
-      setSubmitting(false);
-      setCopied(false);
-      setSubmitted({ refId, summary: summaryLines.join('\n') });
-      setStatus(`Booking request ${refId} prepared.`);
-      try {
-        localStorage.removeItem(DRAFT_KEY);
-      } catch {
-        // ignore
+    let refId = `P4U-${Math.floor(1000 + Math.random() * 9000)}`;
+    let savedToServer = false;
+
+    try {
+      const productLabel =
+        items.length > 1
+          ? `${firstItem.product} (+${items.length - 1} more)`
+          : firstItem?.product || 'Custom Print';
+      const detailSummary = buildSummary('BOOKING');
+      const res = await fetch('/api/enquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: form.name.trim(),
+          phone: form.phone.replace(/[\s-]/g, ''),
+          product: productLabel,
+          qty: String(totalQty || ''),
+          templateId: firstTplObj?.id || '',
+          templateName: firstTplObj?.name || '',
+          message: detailSummary.slice(0, 980),
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.enquiry?.enquiryCode) {
+          refId = data.enquiry.enquiryCode;
+          savedToServer = true;
+        }
       }
-    }, 550);
+    } catch {
+      // Keep local booking summary fallback if backend is offline
+    }
+
+    setSubmitting(false);
+    setCopied(false);
+    setSubmitted({ refId, summary: buildSummary(refId), savedToServer });
+    setStatus(`Booking request ${refId} ${savedToServer ? 'submitted' : 'prepared'}.`);
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+    } catch {
+      // ignore
+    }
   };
 
   const handleClearDraft = () => {
@@ -444,9 +521,9 @@ export default function BookNow() {
       {/* 1. Page Header */}
       <header className="bk-header" ref={stepHeadRef}>
         <div className="bk-header-top">
-          <a className="bk-back" href="#top">
+          <Link className="bk-back" to="/">
             ← Back to home
-          </a>
+          </Link>
           <div className="bk-header-tools">
             {savedNotice && !submitted && (
               <span className="bk-draft-tag">
@@ -460,7 +537,7 @@ export default function BookNow() {
               className="btn btn-whatsapp btn-sm"
               target="_blank"
               rel="noopener noreferrer"
-              href="https://wa.me/919821911674?text=Hi%20Printss4You%2C%20I%20need%20help%20with%20a%20print%20booking."
+              href={`https://wa.me/${whatsappNumber}?text=Hi%20Printss4You%2C%20I%20need%20help%20with%20a%20print%20booking.`}
             >
               WhatsApp support
             </a>
@@ -504,21 +581,20 @@ export default function BookNow() {
       {/* Success Screen */}
       {submitted ? (
         <section className="bk-panel bk-done" ref={doneRef} tabIndex={-1} aria-labelledby="bk-done-h">
-          <span className="eyebrow">Request prepared</span>
+          <span className="eyebrow">{submitted.savedToServer ? 'Booking submitted' : 'Request prepared'}</span>
           <h2 id="bk-done-h">Booking reference: {submitted.refId}</h2>
           <p>
-            Your booking details are validated and ready. Because this is a frontend preview without a live backend yet, no automatic email/SMS or online payment has been triggered—send this summary on WhatsApp or call us to confirm proof &amp; dispatch.
+            {submitted.savedToServer
+              ? 'Your booking request has been saved to our Printss4You queue. You can also send this summary directly on WhatsApp or call us to share artwork files & confirm proof.'
+              : 'Your booking details are validated and ready. Send this summary on WhatsApp or call us to confirm proof & dispatch.'}
           </p>
-          <div className="bk-notice-box">
-            <strong>Automated Email / SMS Notice:</strong> Ready for backend integration ({form.email.trim() || form.phone.trim()}).
-          </div>
           <pre>{submitted.summary}</pre>
           <div className="bk-chips">
             <a
               className="btn btn-primary"
               target="_blank"
               rel="noopener noreferrer"
-              href={`https://wa.me/919821911674?text=${encodeURIComponent(submitted.summary)}`}
+              href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(submitted.summary)}`}
             >
               Send on WhatsApp
             </a>
@@ -725,16 +801,25 @@ export default function BookNow() {
                           className={`bk-tpl-btn${active ? ' active' : ''}`}
                           onClick={() => updateActiveItem({ templateId: tpl.id })}
                         >
-                          <span
-                            className="bk-tpl-swatch"
-                            style={{
-                              background: tpl.swatch[0],
-                              borderColor: tpl.swatch[1],
-                            }}
-                            aria-hidden="true"
-                          >
-                            <i style={{ background: tpl.swatch[1] }} />
-                          </span>
+                          {tpl.imageUrl ? (
+                            <img
+                              src={tpl.imageUrl}
+                              alt=""
+                              className="bk-tpl-swatch bk-tpl-swatch-img"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <span
+                              className="bk-tpl-swatch"
+                              style={{
+                                background: tpl.swatch[0],
+                                borderColor: tpl.swatch[1],
+                              }}
+                              aria-hidden="true"
+                            >
+                              <i style={{ background: tpl.swatch[1] }} />
+                            </span>
+                          )}
                           <span>{tpl.name}</span>
                         </button>
                       );
@@ -1272,7 +1357,11 @@ export default function BookNow() {
                     <ul className="bk-review-list">
                       {items.map((it) => {
                         const p = PRODUCTS[it.product];
-                        const tpls = getProductTemplates(it.product);
+                        const tpls = getMergedTemplatesForProduct(
+                          it.product,
+                          adminProducts,
+                          adminTemplates
+                        );
                         const tplName =
                           it.templateId === 'custom-own'
                             ? 'Own artwork'

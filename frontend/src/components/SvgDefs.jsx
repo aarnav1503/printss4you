@@ -42,7 +42,7 @@ export function SvgDefs() {
             fontSize="19"
             fill="#1F3A9E"
           >
-            prints4you
+            printss4you
           </text>
           <text
             x="62"
@@ -110,7 +110,7 @@ export function SvgDefs() {
             fontSize="26"
             fill="#fff"
           >
-            prints<tspan fill="#FFC21A">4you</tspan>
+            printss<tspan fill="#FFC21A">4you</tspan>
           </text>
           <text
             x="35"

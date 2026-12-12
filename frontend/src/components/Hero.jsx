@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { PHONE_DISPLAY, PHONE_HREF, ROTATING_WORDS } from '../data/printData';
+import { ROTATING_WORDS } from '../data/printData';
+import { useStorefront } from '../context/StorefrontContext';
 
 const HERO_MOCKUPS = [
   {
@@ -54,6 +55,7 @@ const HERO_MOCKUPS = [
 const TRUST_ITEMS = ['Quality printing', 'Proof before print', 'All-India delivery'];
 
 export default function Hero({ reducedMotion }) {
+  const { settings } = useStorefront();
   const [wordIndex, setWordIndex] = useState(0);
   const [prevIndex, setPrevIndex] = useState(-1);
 
@@ -106,8 +108,8 @@ export default function Hero({ reducedMotion }) {
             <a className="btn btn-primary" href="#contact">
               Get a free quote →
             </a>
-            <a className="btn btn-ghost" href={PHONE_HREF}>
-              📞 {PHONE_DISPLAY}
+            <a className="btn btn-ghost" href={settings.phoneHref}>
+              📞 {settings.phoneDisplay}
             </a>
           </div>
           <div className="trust rv" style={{ '--d': '.32s' }}>

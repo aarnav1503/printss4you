@@ -1,95 +1,61 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { SvgDefs } from './components/SvgDefs';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
 import Ribbon from './components/Ribbon';
 import Services from './components/Services';
+import TemplateShowcase from './components/TemplateShowcase';
 import WhyUs from './components/WhyUs';
 import Process from './components/Process';
 import OurWork from './components/OurWork';
 import Contact from './components/Contact';
 import Footer from './components/Footer';
-import BookNow from './components/BookNow';
+import TrackOrderPage from './pages/TrackOrderPage';
+import { StorefrontProvider } from './context/StorefrontContext';
 import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion';
+
+const AdminPage = lazy(() => import('./admin/AdminPage'));
+const BookNow = lazy(() => import('./components/BookNow'));
 
 function clamp(v) {
   return Math.max(0, Math.min(1, v));
 }
 
-export default function App() {
+function StorefrontPage() {
   const reducedMotion = usePrefersReducedMotion();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [stuck, setStuck] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [truckProgress, setTruckProgress] = useState(0);
   const [stepProgress, setStepProgress] = useState(0);
   const [selectedProduct, setSelectedProduct] = useState('');
-
-  const [isBook, setIsBook] = useState(() => window.location.hash === '#book');
-  const [displayedBook, setDisplayedBook] = useState(() => window.location.hash === '#book');
-  const [transitionPhase, setTransitionPhase] = useState('idle'); // 'idle' | 'leaving' | 'entering'
-  const transitionTimersRef = useRef([]);
-
-  useEffect(() => {
-    const onHash = () => setIsBook(window.location.hash === '#book');
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
-
-  useEffect(() => {
-    const clearTimers = () => {
-      transitionTimersRef.current.forEach((id) => clearTimeout(id));
-      transitionTimersRef.current = [];
-    };
-
-    if (isBook === displayedBook) {
-      if (!isBook && window.location.hash) {
-        document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
-      }
-      return clearTimers;
-    }
-
-    clearTimers();
-    if (reducedMotion) {
-      setDisplayedBook(isBook);
-      setTransitionPhase('idle');
-      if (isBook) window.scrollTo({ top: 0, behavior: 'auto' });
-      else if (window.location.hash) {
-        requestAnimationFrame(() => {
-          document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ behavior: 'auto' });
-        });
-      }
-      return clearTimers;
-    }
-
-    setTransitionPhase('leaving');
-    const leaveTimer = setTimeout(() => {
-      setDisplayedBook(isBook);
-      setTransitionPhase('entering');
-      if (isBook) {
-        window.scrollTo({ top: 0, behavior: 'instant' });
-      } else if (window.location.hash && window.location.hash !== '#top') {
-        requestAnimationFrame(() => {
-          document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
-        });
-      } else {
-        window.scrollTo({ top: 0, behavior: 'instant' });
-      }
-
-      const enterTimer = setTimeout(() => {
-        setTransitionPhase('idle');
-      }, 420);
-      transitionTimersRef.current.push(enterTimer);
-    }, 220);
-
-    transitionTimersRef.current.push(leaveTimer);
-    return clearTimers;
-  }, [isBook, displayedBook, reducedMotion]);
+  const [activeTemplateProductId, setActiveTemplateProductId] = useState('');
+  const [selectedTemplate, setSelectedTemplate] = useState(null);
+  const [prefillMessage, setPrefillMessage] = useState('');
 
   const routeRef = useRef(null);
   const stepWrapRef = useRef(null);
+  const templatesRef = useRef(null);
   const contactRef = useRef(null);
   const nameInputRef = useRef(null);
   const focusTimerRef = useRef(null);
+
+  useEffect(() => {
+    if (location.hash === '#book') {
+      navigate('/book', { replace: true });
+      return;
+    }
+    if (location.hash) {
+      const target = document.getElementById(location.hash.slice(1));
+      if (target) {
+        requestAnimationFrame(() => {
+          target.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
+        });
+      }
+    }
+  }, [location.hash, navigate, reducedMotion]);
 
   useEffect(() => {
     return () => {
@@ -118,12 +84,12 @@ export default function App() {
           }
         });
       },
-      { threshold: 0.15 }
+      { threshold: 0.1 }
     );
 
     elements.forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, [displayedBook]);
+  }, []);
 
   useEffect(() => {
     const updateOnScroll = () => {
@@ -163,11 +129,45 @@ export default function App() {
       window.removeEventListener('scroll', handleScroll);
       window.removeEventListener('resize', updateOnScroll);
     };
-  }, [displayedBook]);
+  }, []);
 
   const handlePickProduct = useCallback(
     (product) => {
       setSelectedProduct(product);
+      contactRef.current?.scrollIntoView({
+        behavior: reducedMotion ? 'auto' : 'smooth',
+      });
+      if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
+      focusTimerRef.current = setTimeout(() => {
+        nameInputRef.current?.focus({ preventScroll: true });
+      }, 600);
+    },
+    [reducedMotion]
+  );
+
+  const handleBrowseTemplates = useCallback(
+    (productId) => {
+      setActiveTemplateProductId(productId);
+      templatesRef.current?.scrollIntoView({
+        behavior: reducedMotion ? 'auto' : 'smooth',
+      });
+    },
+    [reducedMotion]
+  );
+
+  const handleUseTemplate = useCallback(
+    ({ product, template, customDetails }) => {
+      setSelectedProduct(product?.pickValue || product?.title || '');
+      setSelectedTemplate(template || null);
+
+      const parts = [];
+      if (customDetails?.title) parts.push(`Title: ${customDetails.title}`);
+      if (customDetails?.subtitle) parts.push(`Subtitle: ${customDetails.subtitle}`);
+      if (customDetails?.footer) parts.push(`Footer: ${customDetails.footer}`);
+      if (parts.length > 0) {
+        setPrefillMessage(parts.join(' | '));
+      }
+
       contactRef.current?.scrollIntoView({
         behavior: reducedMotion ? 'auto' : 'smooth',
       });
@@ -188,17 +188,20 @@ export default function App() {
       />
       <SvgDefs />
       <Navbar stuck={stuck} />
-      {transitionPhase !== 'idle' && !reducedMotion && (
-        <div className={`page-sweep ${transitionPhase}`} aria-hidden="true" />
-      )}
-      <main id="top" className={`page-stage ${transitionPhase}`}>
-        {displayedBook ? (
-          <BookNow />
-        ) : (
-          <>
+      <main id="top">
         <Hero reducedMotion={reducedMotion} />
         <Ribbon />
-        <Services onPickProduct={handlePickProduct} reducedMotion={reducedMotion} />
+        <Services
+          onPickProduct={handlePickProduct}
+          onBrowseTemplates={handleBrowseTemplates}
+          reducedMotion={reducedMotion}
+        />
+        <TemplateShowcase
+          sectionRef={templatesRef}
+          activeProductId={activeTemplateProductId}
+          onSelectProductId={setActiveTemplateProductId}
+          onUseTemplate={handleUseTemplate}
+        />
         <WhyUs routeRef={routeRef} truckProgress={truckProgress} />
         <Process stepWrapRef={stepWrapRef} stepProgress={stepProgress} />
         <OurWork />
@@ -207,11 +210,64 @@ export default function App() {
           nameInputRef={nameInputRef}
           selectedProduct={selectedProduct}
           onProductChange={setSelectedProduct}
+          selectedTemplate={selectedTemplate}
+          onClearTemplate={() => setSelectedTemplate(null)}
+          prefillMessage={prefillMessage}
         />
-          </>
-        )}
       </main>
       <Footer />
     </>
+  );
+}
+
+function BookPage() {
+  const [stuck, setStuck] = useState(false);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    const onScroll = () => setStuck((window.scrollY || 0) > 10);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  return (
+    <>
+      <SvgDefs />
+      <Navbar stuck={stuck} />
+      <main id="top" className="page-stage entering">
+        <Suspense fallback={<div className="admin-loading">Loading Booking Studio…</div>}>
+          <BookNow />
+        </Suspense>
+      </main>
+      <Footer />
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <StorefrontProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<StorefrontPage />} />
+          <Route path="/book" element={<BookPage />} />
+          <Route path="/track" element={<TrackOrderPage />} />
+          <Route
+            path="/admin/*"
+            element={
+              <Suspense
+                fallback={
+                  <div className="admin-loading">Loading Printss4You Admin…</div>
+                }
+              >
+                <SvgDefs />
+                <AdminPage />
+              </Suspense>
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </StorefrontProvider>
   );
 }
