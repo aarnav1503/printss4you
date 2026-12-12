@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ROTATING_WORDS } from '../data/printData';
-import { useStorefront } from '../context/StorefrontContext';
+import { usePageTransition } from '../context/TransitionContext';
 
 const HERO_MOCKUPS = [
   {
@@ -55,7 +56,7 @@ const HERO_MOCKUPS = [
 const TRUST_ITEMS = ['Quality printing', 'Proof before print', 'All-India delivery'];
 
 export default function Hero({ reducedMotion }) {
-  const { settings } = useStorefront();
+  const { navigateWithTransition } = usePageTransition();
   const [wordIndex, setWordIndex] = useState(0);
   const [prevIndex, setPrevIndex] = useState(-1);
 
@@ -108,9 +109,16 @@ export default function Hero({ reducedMotion }) {
             <a className="btn btn-primary" href="#contact">
               Get a free quote →
             </a>
-            <a className="btn btn-ghost" href={settings.phoneHref}>
-              📞 {settings.phoneDisplay}
-            </a>
+            <Link
+              className="btn btn-ghost"
+              to="/book"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateWithTransition('/book');
+              }}
+            >
+              Book now →
+            </Link>
           </div>
           <div className="trust rv" style={{ '--d': '.32s' }}>
             {TRUST_ITEMS.map((label) => (

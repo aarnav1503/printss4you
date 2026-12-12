@@ -46,7 +46,7 @@ export default function OurWork() {
   return (
     <section className="work" id="work">
       <div className="wrap work-grid">
-        <figure className="frame rv" style={{ margin: 0 }}>
+        <figure className="frame rv">
           <span className="tape"></span>
           <div className="paper">
             <img

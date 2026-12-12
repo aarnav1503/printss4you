@@ -1,10 +1,20 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import logoImg from '../assets/logo.png';
 import { useStorefront } from '../context/StorefrontContext';
+import { usePageTransition } from '../context/TransitionContext';
 import { InstagramIcon, MailIcon, PhoneIcon, YouTubeIcon } from './SocialIcons';
 
 export default function Footer() {
   const { settings } = useStorefront();
+  const { navigateWithTransition } = usePageTransition();
+  const location = useLocation();
+
+  const handleBookClick = (e) => {
+    e.preventDefault();
+    if (location.pathname !== '/book') {
+      navigateWithTransition('/book');
+    }
+  };
 
   return (
     <>
@@ -25,7 +35,7 @@ export default function Footer() {
               <a href="/#why">Why us</a>
               <a href="/#process">How it works</a>
               <a href="/#work">Our work</a>
-              <Link to="/book">Book now</Link>
+              <Link to="/book" onClick={handleBookClick}>Book now</Link>
               <Link to="/track">Track order</Link>
               <Link to="/admin">Admin portal</Link>
             </div>
@@ -72,7 +82,7 @@ export default function Footer() {
         <a className="c" href={settings.phoneHref}>
           📞 Call now
         </a>
-        <Link to="/book">Book now</Link>
+        <Link to="/book" onClick={handleBookClick}>Book now</Link>
         <a href="/#contact">Get a quote</a>
       </div>
     </>

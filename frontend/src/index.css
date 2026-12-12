@@ -123,6 +123,74 @@ section {
   background: linear-gradient(90deg, var(--cyan), var(--magenta), var(--yellow), var(--green));
 }
 
+/* page transition */
+.page-stage {
+  transition: opacity 0.22s ease, transform 0.22s ease;
+  will-change: opacity, transform;
+}
+
+.page-stage.leaving {
+  opacity: 0;
+  transform: translateY(14px) scale(0.992);
+  pointer-events: none;
+}
+
+.page-stage.entering {
+  animation: page-enter 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.page-sweep {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  z-index: 110;
+  pointer-events: none;
+  background: linear-gradient(90deg, var(--cyan), var(--magenta), var(--yellow), var(--green));
+  transform-origin: left;
+}
+
+.page-sweep.leaving {
+  animation: sweep-out 0.22s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.page-sweep.entering {
+  transform-origin: right;
+  animation: sweep-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes sweep-out {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes sweep-in {
+  from {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  to {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+}
+
 /* announce */
 .announce {
   background: var(--ink);
@@ -1006,8 +1074,9 @@ header.nav.stuck {
 
 .frame {
   position: relative;
+  width: 100%;
   max-width: 430px;
-  margin-inline: auto;
+  margin: 0 auto;
 }
 
 .frame .paper {
@@ -2416,8 +2485,12 @@ footer {
     gap: 28px;
   }
   .frame {
-    width: 82%;
-    max-width: 280px;
+    width: 84%;
+    max-width: 300px;
+    margin: 6px auto 0;
+  }
+  .frame .paper {
+    transform: rotate(2deg);
   }
   .chips {
     gap: 8px;

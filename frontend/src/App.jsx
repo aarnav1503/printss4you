@@ -13,6 +13,7 @@ import Contact from './components/Contact';
 import Footer from './components/Footer';
 import TrackOrderPage from './pages/TrackOrderPage';
 import { StorefrontProvider } from './context/StorefrontContext';
+import { TransitionProvider, usePageTransition } from './context/TransitionContext';
 import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion';
 
 const AdminPage = lazy(() => import('./admin/AdminPage'));
@@ -24,6 +25,7 @@ function clamp(v) {
 
 function StorefrontPage() {
   const reducedMotion = usePrefersReducedMotion();
+  const { phase } = usePageTransition();
   const location = useLocation();
   const navigate = useNavigate();
   const [stuck, setStuck] = useState(false);
@@ -188,7 +190,7 @@ function StorefrontPage() {
       />
       <SvgDefs />
       <Navbar stuck={stuck} />
-      <main id="top">
+      <main id="top" className={`page-stage ${phase}`}>
         <Hero reducedMotion={reducedMotion} />
         <Ribbon />
         <Services
@@ -222,6 +224,7 @@ function StorefrontPage() {
 
 function BookPage() {
   const [stuck, setStuck] = useState(false);
+  const { phase } = usePageTransition();
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -234,7 +237,7 @@ function BookPage() {
     <>
       <SvgDefs />
       <Navbar stuck={stuck} />
-      <main id="top" className="page-stage entering">
+      <main id="top" className={`page-stage ${phase === 'leaving' ? 'leaving' : 'entering'}`}>
         <Suspense fallback={<div className="admin-loading">Loading Booking Studio…</div>}>
           <BookNow />
         </Suspense>
@@ -248,25 +251,27 @@ export default function App() {
   return (
     <StorefrontProvider>
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<StorefrontPage />} />
-          <Route path="/book" element={<BookPage />} />
-          <Route path="/track" element={<TrackOrderPage />} />
-          <Route
-            path="/admin/*"
-            element={
-              <Suspense
-                fallback={
-                  <div className="admin-loading">Loading Printss4You Admin…</div>
-                }
-              >
-                <SvgDefs />
-                <AdminPage />
-              </Suspense>
-            }
-          />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <TransitionProvider>
+          <Routes>
+            <Route path="/" element={<StorefrontPage />} />
+            <Route path="/book" element={<BookPage />} />
+            <Route path="/track" element={<TrackOrderPage />} />
+            <Route
+              path="/admin/*"
+              element={
+                <Suspense
+                  fallback={
+                    <div className="admin-loading">Loading Printss4You Admin…</div>
+                  }
+                >
+                  <SvgDefs />
+                  <AdminPage />
+                </Suspense>
+              }
+            />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </TransitionProvider>
       </BrowserRouter>
     </StorefrontProvider>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useStorefront } from '../context/StorefrontContext';
+import { usePageTransition } from '../context/TransitionContext';
 import { appRequest } from '../utils/apiClient';
 import './booking/booking.css';
 import {
@@ -65,6 +66,7 @@ const wrapFiles = (fileList, idRef) =>
 
 export default function BookNow() {
   const { settings, products: adminProducts, templates: adminTemplates } = useStorefront();
+  const { navigateWithTransition } = usePageTransition();
   const [searchParams] = useSearchParams();
   const PHONE_DISPLAY = settings.phoneDisplay;
   const PHONE_HREF = settings.phoneHref;
@@ -518,7 +520,14 @@ export default function BookNow() {
       {/* 1. Page Header */}
       <header className="bk-header" ref={stepHeadRef}>
         <div className="bk-header-top">
-          <Link className="bk-back" to="/">
+          <Link
+            className="bk-back"
+            to="/"
+            onClick={(e) => {
+              e.preventDefault();
+              navigateWithTransition('/');
+            }}
+          >
             ← Back to home
           </Link>
           <div className="bk-header-tools">

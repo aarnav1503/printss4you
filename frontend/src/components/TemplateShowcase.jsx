@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStorefront } from '../context/StorefrontContext';
+import { usePageTransition } from '../context/TransitionContext';
 import TemplatePreview from './TemplatePreview';
 
 export default function TemplateShowcase({
@@ -10,6 +11,7 @@ export default function TemplateShowcase({
   onUseTemplate,
 }) {
   const { products, templates } = useStorefront();
+  const { navigateWithTransition } = usePageTransition();
   const [selectedTemplateId, setSelectedTemplateId] = useState('');
   const [customTitle, setCustomTitle] = useState('');
   const [customSubtitle, setCustomSubtitle] = useState('');
@@ -209,6 +211,14 @@ export default function TemplateShowcase({
                       to={`/book?product=${encodeURIComponent(
                         currentProduct?.pickValue || currentProduct?.title || ''
                       )}&template=${encodeURIComponent(selectedTemplate.id)}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        navigateWithTransition(
+                          `/book?product=${encodeURIComponent(
+                            currentProduct?.pickValue || currentProduct?.title || ''
+                          )}&template=${encodeURIComponent(selectedTemplate.id)}`
+                        );
+                      }}
                     >
                       Customize &amp; Book this template →
                     </Link>

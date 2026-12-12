@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import logoImg from '../assets/logo.png';
 import { useStorefront } from '../context/StorefrontContext';
+import { usePageTransition } from '../context/TransitionContext';
 
 const NAV_LINKS = [
   { href: '#services', label: 'Services' },
@@ -18,6 +19,7 @@ export default function Navbar({ stuck }) {
   const headerRef = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
+  const { navigateWithTransition } = usePageTransition();
 
   const handleToggle = () => {
     setMenuOpen((prev) => !prev);
@@ -25,6 +27,22 @@ export default function Navbar({ stuck }) {
 
   const handleClose = () => {
     setMenuOpen(false);
+  };
+
+  const handleBookClick = (e) => {
+    e.preventDefault();
+    handleClose();
+    if (location.pathname !== '/book') {
+      navigateWithTransition('/book');
+    }
+  };
+
+  const handleHomeClick = (e) => {
+    handleClose();
+    if (location.pathname !== '/') {
+      e.preventDefault();
+      navigateWithTransition('/');
+    }
   };
 
   const handleSectionClick = (e, hash) => {
@@ -66,7 +84,7 @@ export default function Navbar({ stuck }) {
 
       <header ref={headerRef} className={`nav${stuck ? ' stuck' : ''}`} id="nav">
         <div className="wrap nav-in">
-          <Link className="brand" to="/" aria-label="Printss4You home" onClick={handleClose}>
+          <Link className="brand" to="/" aria-label="Printss4You home" onClick={handleHomeClick}>
             <img src={logoImg} alt="Printss4You logo" />
           </Link>
           <nav className={`links${menuOpen ? ' open' : ''}`} id="links" aria-label="Main">
@@ -79,14 +97,14 @@ export default function Navbar({ stuck }) {
                 {link.label}
               </a>
             ))}
-            <Link className="mobile-extra-link" to="/book" onClick={handleClose}>
+            <Link className="mobile-extra-link" to="/book" onClick={handleBookClick}>
               Book now
             </Link>
             <Link className="mobile-extra-link" to="/track" onClick={handleClose}>
               Track order
             </Link>
             <div className="mobile-drawer-actions">
-              <Link className="btn btn-book btn-sm" to="/book" onClick={handleClose}>
+              <Link className="btn btn-book btn-sm" to="/book" onClick={handleBookClick}>
                 Book now
               </Link>
               <a
@@ -99,7 +117,7 @@ export default function Navbar({ stuck }) {
             </div>
           </nav>
           <div className="nav-actions">
-            <Link className="btn btn-book btn-sm" to="/book" onClick={handleClose}>
+            <Link className="btn btn-book btn-sm" to="/book" onClick={handleBookClick}>
               Book now
             </Link>
             <a
