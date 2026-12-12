@@ -43,14 +43,10 @@ export default function Navbar({ stuck }) {
             ))}
           </nav>
           <div className="nav-actions">
-            <a
-              className="btn btn-book btn-sm"
-              href={PHONE_HREF}
-              aria-label={`Book now by calling ${PHONE_DISPLAY}`}
-            >
+            <a className="btn btn-book btn-sm" href="#book" onClick={handleClose}>
               Book now
             </a>
-            <a className="btn btn-primary btn-sm" href="#contact">
+            <a className="btn btn-primary btn-sm" href="#contact" onClick={handleClose}>
               Get a quote →
             </a>
           </div>

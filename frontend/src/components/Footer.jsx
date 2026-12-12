@@ -51,6 +51,7 @@ export default function Footer() {
         <a className="c" href={PHONE_HREF}>
           📞 Call now
         </a>
+        <a href="#book">Book now</a>
         <a href="#contact">Get a quote</a>
       </div>
     </>
