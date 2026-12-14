@@ -1451,6 +1451,24 @@ footer {
   flex-wrap: wrap;
 }
 
+.foot-credit {
+  margin-top: 18px;
+  text-align: center;
+  font-size: 0.88rem;
+  color: #B4B4D6;
+}
+
+.foot-credit a {
+  color: #FF6B8B;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.foot-credit a:hover {
+  color: var(--yellow);
+}
+
 /* sticky call bar (mobile) */
 .callbar {
   display: none;

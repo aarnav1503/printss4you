@@ -75,6 +75,16 @@ export default function Footer() {
             <span>© Printss4You · Print your ideas</span>
             <span>{settings.deliveryNote || 'All-over-India delivery available'}</span>
           </div>
+          <div className="foot-credit">
+            Designed with <span role="img" aria-label="love">❤️</span> by{' '}
+            <a
+              href="https://pocketsitestudio.in"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              PocketSite Studio
+            </a>
+          </div>
         </div>
       </footer>
 
